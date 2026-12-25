@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Biệt Đội Thử Thách – Giải Mã Bí Ẩn</title>
+<style>
+  :root {
+    --primary: #ffb703;
+    --accent: #00d4ff;
+    --bg-dark: #0f172a;
+    --card: rgba(15, 23, 42, 0.86);
+    --text: #f8fafc;
+    --green: #22c55e;
+    --red: #ef4444;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #070b14;
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #app {
+    position: relative;
+    width: 100vw;
+    height: 56.25vw;
+    max-height: 100vh;
+    max-width: 177.78vh;
+    background: #0b1220;
+    overflow: hidden;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.8);
+    border-radius: 10px;
+  }
+  #fx-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 45;
+  }
+  .screen {
+    position: absolute; inset: 0;
+    display: none; flex-direction: column;
+    background-size: cover; background-position: center;
+    overflow: hidden;
+  }
+  .screen.active { display: flex; animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: scale(1.02); } to { opacity: 1; transform: scale(1); } }
+  @keyframes floatY { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+  @keyframes bounce { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08) translateY(-8px); } }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+  @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes pulseGlow { 0%,100% { box-shadow: 0 0 15px rgba(0,212,255,0.5); } 50% { box-shadow: 0 0 35px rgba(255,183,3,0.9); } }
+
+  /* Top bar */
+  .topbar {
+    position: absolute; top: 0; left: 0; right: 0; height: 9%;
+    padding: 0 2%;
+    display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(to bottom, rgba(2,6,23,0.85), rgba(2,6,23,0));
+    z-index: 30;
+  }
+  .badge-group { display: flex; gap: 8px; align-items: center; }
+  .pill {
+    background: rgba(15,23,42,0.85);
+    border: 2px solid rgba(255,255,255,0.2);
+    color: #fff; padding: 6px 14px; border-radius: 999px;
+    font-weight: 700; font-size: clamp(11px, 1.1vw, 18px);
+    display: flex; align-items: center; gap: 6px;
+    backdrop-filter: blur(6px);
+  }
+  .pill.mission.done { background: #16a34a; border-color: #86efac; }
+  .pill.mission.current { background: #d97706; border-color: #fde047; animation: pulseGlow 1.5s infinite; }
+  .icon-btn {
+    background: rgba(15,23,42,0.88);
+    border: 2px solid rgba(255,255,255,0.28);
+    color: #fff; border-radius: 12px;
+    padding: 6px 12px; cursor: pointer;
+    font-size: clamp(12px, 1.1vw, 18px); font-weight: 700;
+    transition: transform 0.15s, background 0.15s;
+  }
+  .icon-btn:hover { background: #1e293b; transform: translateY(-2px); }
+
+  /* Sprite helpers */
+  .sprite {
+    background-repeat: no-repeat;
+    display: inline-block;
+  }
+  .vfx-blend { mix-blend-mode: screen; pointer-events: none; }
+
+  /* Home Screen */
+  #home-screen {
+    background: radial-gradient(circle at 50% 30%, #1e3a8a 0%, #0f172a 60%, #020617 100%);
+    padding: 2.5% 3%;
+    justify-content: space-between;
+  }
+  .home-header { text-align: center; margin-top: 2%; }
+  .home-title {
+    font-size: clamp(24px, 3.8vw, 56px);
+    font-weight: 900;
+    letter-spacing: 2px;
+    background: linear-gradient(90deg, #fde047, #fb923c, #38bdf8, #fde047);
+    -webkit-background-clip: text; color: transparent;
+    text-shadow: 0 6px 20px rgba(0,0,0,0.4);
+  }
+  .home-sub {
+    font-size: clamp(12px, 1.4vw, 22px);
+    color: #cbd5e1; margin-top: 6px; font-weight: 600;
+  }
+  .game-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 1.4%; height: 56%; margin: 2% 0;
+  }
+  .game-card {
+    position: relative;
+    border-radius: 18px; overflow: hidden;
+    border: 3px solid rgba(255,255,255,0.22);
+    cursor: pointer; background: #1e293b;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+  }
+  .game-card:hover {
+    transform: translateY(-8px) scale(1.03);
+    border-color: var(--primary);
+    box-shadow: 0 18px 36px rgba(255,183,3,0.35);
+  }
+  .game-card img.bg {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    transition: transform 0.4s;
+  }
+  .game-card:hover img.bg { transform: scale(1.08); }
+  .game-card-overlay {
+    position: relative; z-index: 2;
+    background: linear-gradient(to top, rgba(2,6,23,0.95) 0%, rgba(2,6,23,0.65) 70%, transparent 100%);
+    padding: 12px 10px 14px; text-align: center;
+  }
+  .game-card-num {
+    display: inline-block; background: var(--primary); color: #0f172a;
+    font-weight: 900; font-size: clamp(10px, 0.9vw, 13px);
+    padding: 2px 10px; border-radius: 999px; margin-bottom: 4px;
+  }
+  .game-card-title {
+    font-size: clamp(12px, 1.15vw, 18px); font-weight: 800; color: #fff; line-height: 1.25;
+  }
+  .game-card-tag {
+    font-size: clamp(10px, 0.85vw, 13px); color: #93c5fd; margin-top: 4px;
+  }
+  .home-footer {
+    display: flex; justify-content: center; gap: 14px; align-items: center;
+  }
+  .btn-main {
+    background: linear-gradient(135deg, #f59e0b, #ea580c);
+    color: #fff; border: none; border-radius: 14px;
+    padding: 10px 24px; font-size: clamp(13px, 1.25vw, 20px); font-weight: 800;
+    cursor: pointer; box-shadow: 0 6px 20px rgba(234,88,12,0.45);
+    transition: transform 0.15s, filter 0.15s;
+  }
+  .btn-main:hover { transform: translateY(-2px) scale(1.03); filter: brightness(1.08); }
+  .btn-sec {
+    background: rgba(30,41,59,0.92); color: #f8fafc;
+    border: 2px solid rgba(255,255,255,0.28);
+    border-radius: 14px; padding: 9px 20px;
+    font-size: clamp(12px, 1.1vw, 18px); font-weight: 700;
+    cursor: pointer; transition: transform 0.15s, background 0.15s;
+  }
+  .btn-sec:hover { background: #334155; transform: translateY(-2px); }
+  .btn-green {
+    background: linear-gradient(135deg, #22c55e, #15803d);
+    color: #fff; border: none; border-radius: 14px;
+    padding: 10px 24px; font-size: clamp(13px, 1.2vw, 19px); font-weight: 800;
+    cursor: pointer; box-shadow: 0 6px 18px rgba(34,197,94,0.4);
+  }
+  .btn-green:hover { transform: translateY(-2px); filter: brightness(1.08); }
+
+  /* Subtitle / Narration bar */
+  .subtitle-bar {
+    position: absolute; bottom: 2%; left: 3%; right: 3%;
+    background: rgba(2, 6, 23, 0.88);
+    border: 2px solid rgba(56, 189, 248, 0.65);
+    border-radius: 16px;
+    padding: 10px 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    z-index: 32;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  }
+  .subtitle-text {
+    font-size: clamp(13px, 1.35vw, 22px);
+    font-weight: 700; color: #fef08a; line-height: 1.3; flex: 1;
+  }
+
+  /* Stage content area */
+  .stage-area {
+    position: absolute; top: 9%; left: 0; right: 0; bottom: 13%;
+    display: flex; align-items: center; justify-content: center;
+    padding: 1% 3%; z-index: 10;
+  }
+  .glass-panel {
+    background: rgba(15, 23, 42, 0.78);
+    border: 2px solid rgba(255,255,255,0.22);
+    border-radius: 22px;
+    padding: 16px 22px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 14px 40px rgba(0,0,0,0.5);
+  }
+  .choice-btn {
+    background: rgba(30, 41, 59, 0.9);
+    border: 3px solid rgba(255,255,255,0.28);
+    border-radius: 18px;
+    padding: 10px 14px;
+    cursor: pointer; color: #fff; font-weight: 800;
+    font-size: clamp(13px, 1.2vw, 19px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+  }
+  .choice-btn:hover { transform: translateY(-5px) scale(1.04); border-color: #fde047; }
+  .choice-btn.correct { border-color: #22c55e; background: rgba(22,163,74,0.35); animation: bounce 0.5s ease; }
+  .choice-btn.wrong { border-color: #ef4444; background: rgba(239,68,68,0.28); animation: shake 0.4s ease; }
+
+  /* Progress bar */
+  .energy-bar-wrap {
+    width: 100%; height: 14px; background: #1e293b; border-radius: 999px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  .energy-bar-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #06b6d4, #22c55e, #fde047);
+    transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* Reveal Modal */
+  #reveal-modal, #student-modal, #settings-modal {
+    position: absolute; inset: 0;
+    background: rgba(2, 6, 23, 0.88);
+    z-index: 60;
+    display: none; align-items: center; justify-content: center;
+    backdrop-filter: blur(10px);
+  }
+  #reveal-modal.active, #student-modal.active, #settings-modal.active { display: flex; }
+  .reveal-box {
+    background: radial-gradient(circle at top, #1e3a8a, #0f172a);
+    border: 4px solid #fde047;
+    border-radius: 28px;
+    padding: 32px 44px; text-align: center;
+    max-width: 72%; width: 640px;
+    box-shadow: 0 0 60px rgba(253, 224, 71, 0.45);
+    animation: fadeIn 0.4s ease;
+  }
+  .reveal-name {
+    font-size: clamp(28px, 4.2vw, 60px);
+    font-weight: 900; color: #fde047;
+    margin: 18px 0;
+    text-shadow: 0 0 25px rgba(253,224,71,0.7);
+    min-height: 1.2em;
+  }
+  .modal-card {
+    background: #0f172a;
+    border: 2px solid rgba(56, 189, 248, 0.4);
+    border-radius: 22px; padding: 22px 26px;
+    width: 680px; max-width: 90%; max-height: 86%;
+    overflow-y: auto;
+  }
+  textarea, input[type="text"], select {
+    width: 100%; background: #1e293b; color: #fff;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 10px; padding: 8px 12px; font-size: 15px;
+  }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .student-tag {
+    background: #1e293b; border: 1px solid #38bdf8;
+    padding: 4px 10px; border-radius: 999px; font-size: 14px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .student-tag.picked { opacity: 0.45; border-color: #64748b; text-decoration: line-through; }
+  .student-tag button {
+    background: none; border: none; color: #f87171; cursor: pointer; font-weight: 900;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- HOME SCREEN -->
+  <div id="home-screen" class="screen active">
+    <div class="home-header">
+      <div class="home-title">BIỆT ĐỘI THỬ THÁCH – GIẢI MÃ BÍ ẨN</div>
+      <div class="home-sub">Chọn 1 trong 5 thử thách tương tác để cùng cả lớp phá án và gọi tên bạn nhỏ may mắn!</div>
+    </div>
+
+    <div class="game-grid">
+      <div class="game-card" onclick="openGame(1)">
+        <img class="bg" src="1.3.png" alt="Vụ án dấu chân biết nói" />
+        <div class="game-card-overlay">
+          <div class="game-card-num">TRÒ 1</div>
+          <div class="game-card-title">Vụ án dấu chân biết nói</div>
+          <div class="game-card-tag">Nghe • Quan sát • Quy luật</div>
+        </div>
+      </div>
+      <div class="game-card" onclick="openGame(2)">
+        <img class="bg" src="2.2.png" alt="Chuyến tàu chạy ngược thời gian" />
+        <div class="game-card-overlay">
+          <div class="game-card-num">TRÒ 2</div>
+          <div class="game-card-title">Chuyến tàu ngược thời gian</div>
+          <div class="game-card-tag">Phản xạ • Ghi nhớ • Đảo chiều</div>
+        </div>
+      </div>
+      <div class="game-card" onclick="openGame(3)">
+        <img class="bg" src="3.3.png" alt="Trung tâm điều khiển quái vật" />
+        <div class="game-card-overlay">
+          <div class="game-card-num">TRÒ 3</div>
+          <div class="game-card-title">Trung tâm điều khiển robot</div>
+          <div class="game-card-tag">Phối hợp • Vận động • Năng lượng</div>
+        </div>
+      </div>
+      <div class="game-card" onclick="openGame(4)">
+        <img class="bg" src="4.3.png" alt="Thư viện những cuốn sách trốn chạy" />
+        <div class="game-card-overlay">
+          <div class="game-card-num">TRÒ 4</div>
+          <div class="game-card-title">Thư viện sách trốn chạy</div>
+          <div class="game-card-tag">Trí nhớ • Tìm kiếm • Tư duy</div>
+        </div>
+      </div>
+      <div class="game-card" onclick="openGame(5)">
+        <img class="bg" src="5.3.png" alt="Mê cung biết đổi đường" />
+        <div class="game-card-overlay">
+          <div class="game-card-num">TRÒ 5</div>
+          <div class="game-card-title">Mê cung biết đổi đường</div>
+          <div class="game-card-tag">Định hướng • Giải quyết vấn đề</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="home-footer">
+      <button class="btn-main" onclick="openModal('student-modal')">👥 Danh sách học sinh (<span id="home-student-count">0</span>)</button>
+      <button class="btn-sec" onclick="openModal('settings-modal')">⚙️ Cài đặt & Giọng đọc</button>
+      <button class="btn-sec" id="home-music-btn" onclick="toggleMusic()">🎵 Nhạc nền: BẬT</button>
+    </div>
+  </div>
+
+  <!-- GAME STAGE SCREEN -->
+  <div id="game-screen" class="screen">
+    <div class="topbar">
+      <div class="badge-group">
+        <button class="icon-btn" onclick="goHome()">🏠 Trang chủ</button>
+        <div class="pill" id="game-title-pill">Trò chơi</div>
+        <div class="pill mission" id="m-badge-1">1</div>
+        <div class="pill mission" id="m-badge-2">2</div>
+        <div class="pill mission" id="m-badge-3">3</div>
+      </div>
+      <div class="badge-group">
+        <button class="icon-btn" onclick="replayNarration()" title="Nghe lại lời dẫn">🔊 Nghe lại</button>
+        <button class="icon-btn" id="music-toggle-btn" onclick="toggleMusic()">🎵 Nhạc</button>
+        <button class="icon-btn" onclick="openModal('student-modal')">👥 HS</button>
+        <button class="icon-btn" onclick="openModal('settings-modal')">⚙️</button>
+      </div>
+    </div>
+
+    <div class="stage-area" id="stage-area"></div>
+
+    <div class="subtitle-bar">
+      <div class="subtitle-text" id="subtitle-text">Chào mừng cả lớp đến với Biệt Đội Thử Thách – Giải Mã Bí Ẩn!</div>
+      <button class="icon-btn" onclick="replayNarration()">▶ Đọc</button>
+    </div>
+  </div>
+
+  <!-- REVEAL MODAL -->
+  <div id="reveal-modal">
+    <div class="reveal-box">
+      <div style="font-size: clamp(16px, 1.8vw, 26px); font-weight: 800; color: #38bdf8;" id="reveal-label">🎉 CHÚC MỪNG BẠN NHỎ MAY MẮN 🎉</div>
+      <div class="reveal-name" id="reveal-name">...</div>
+      <div class="row" style="justify-content:center; margin-top: 16px;">
+        <button class="btn-main" onclick="replayCurrentGame()">🔄 Chơi lại trò này</button>
+        <button class="btn-green" onclick="pickAnotherStudent()">🎲 Chọn bạn khác</button>
+        <button class="btn-sec" onclick="closeRevealAndHome()">🏠 Về trang chủ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STUDENT MODAL -->
+  <div id="student-modal">
+    <div class="modal-card">
+      <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+        <h2 style="color:#fde047;">👥 Quản lý danh sách học sinh</h2>
+        <button class="icon-btn" onclick="closeModal('student-modal')">✖ Đóng</button>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <input type="text" id="new-student-input" placeholder="Nhập tên học sinh rồi nhấn Thêm..." style="flex:1;" onkeydown="if(event.key==='Enter') addStudent()" />
+        <button class="btn-green" onclick="addStudent()">+ Thêm</button>
+      </div>
+      <textarea id="bulk-student-input" rows="3" placeholder="Hoặc dán nhiều tên (mỗi dòng 1 tên)..."></textarea>
+      <div class="row" style="margin: 10px 0; justify-content: space-between;">
+        <div class="row">
+          <button class="btn-main" style="padding:7px 14px; font-size:14px;" onclick="bulkAddStudents()">Dán danh sách</button>
+          <button class="btn-sec" style="padding:7px 14px; font-size:14px;" onclick="resetPicked()">Đặt lại lượt đã chọn</button>
+          <button class="btn-sec" style="padding:7px 14px; font-size:14px; color:#f87171;" onclick="clearAllStudents()">Xóa tất cả</button>
+        </div>
+        <label style="font-size:14px; cursor:pointer; display:flex; align-items:center; gap:6px;">
+          <input type="checkbox" id="no-repeat-toggle" checked onchange="saveState()" /> Không lặp tên
+        </label>
+      </div>
+      <div class="tag-list" id="student-tag-list"></div>
+      <div class="row" style="margin-top:14px; justify-content:space-between; font-size:13px; color:#94a3b8;">
+        <span>Lưu cục bộ trên máy tính, không gửi dữ liệu ra ngoài.</span>
+        <div class="row">
+          <button class="icon-btn" style="font-size:12px;" onclick="exportStudents()">⬇ Xuất .txt</button>
+          <label class="icon-btn" style="font-size:12px; cursor:pointer;">⬆ Nhập .txt <input type="file" accept=".txt" hidden onchange="importStudents(event)" /></label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settings-modal">
+    <div class="modal-card">
+      <div class="row" style="justify-content:space-between; margin-bottom:14px;">
+        <h2 style="color:#38bdf8;">⚙️ Cài đặt & Giọng đọc Tiếng Việt</h2>
+        <button class="icon-btn" onclick="closeModal('settings-modal')">✖ Đóng</button>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="font-weight:700; display:block; margin-bottom:6px;">Giọng đọc lời dẫn Tiếng Việt:</label>
+        <div class="row">
+          <select id="voice-select" style="flex:1;" onchange="selectedVoiceURI = this.value;"></select>
+          <button class="btn-green" style="padding:8px 14px; font-size:14px;" onclick="speak('Xin chào cả lớp! Chúc các bạn chơi trò chơi thật vui nhé!', true)">Nghe thử</button>
+        </div>
+        <label style="font-size:14px; margin-top:8px; display:flex; align-items:center; gap:6px; cursor:pointer;">
+          <input type="checkbox" id="tts-toggle" checked /> Bật giọng đọc tự động
+        </label>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="font-weight:700; display:block; margin-bottom:6px;">Âm nhạc & Hiệu ứng:</label>
+        <div class="row">
+          <button class="btn-sec" onclick="toggleMusic()">🎵 Bật/Tắt nhạc nền</button>
+          <button class="btn-sec" onclick="playSfx('correct')">🔔 Thử âm Đúng</button>
+          <button class="btn-sec" onclick="playSfx('celebrate')">🎉 Thử Pháo hoa</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================= AUDIO ENGINE (Web Audio API) =================
+let audioCtx = null;
+let musicOn = true;
+let musicTimer = null;
+let musicStep = 0;
+let currentGameId = 0;
+
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playTone(freq, dur = 0.2, type = 'sine', vol = 0.08, delay = 0) {
+  ensureAudio();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime + delay);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(audioCtx.currentTime + delay);
+  osc.stop(audioCtx.currentTime + delay + dur);
+}
+
+const MELODIES = {
+  0: [523, 659, 784, 659, 587, 740, 880, 740],
+  1: [330, 392, 440, 392, 349, 440, 523, 494],
+  2: [523, 523, 659, 784, 880, 784, 659, 587],
+  3: [262, 330, 392, 523, 392, 330, 294, 392],
+  4: [392, 494, 587, 784, 740, 587, 494, 523],
+  5: [440, 523, 659, 587, 523, 440, 392, 523]
+};
+
+function startMusic() {
+  if (musicTimer) clearInterval(musicTimer);
+  musicTimer = setInterval(() => {
+    if (!musicOn) return;
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const notes = MELODIES[currentGameId] || MELODIES[0];
+    const n = notes[musicStep % notes.length];
+    playTone(n, 0.28, 'triangle', 0.025);
+    musicStep++;
+  }, 420);
+}
+startMusic();
+
+function toggleMusic() {
+  musicOn = !musicOn;
+  if (musicOn) ensureAudio();
+  const txt = musicOn ? '🎵 Nhạc nền: BẬT' : '🔇 Nhạc nền: TẮT';
+  document.getElementById('home-music-btn').textContent = txt;
+  document.getElementById('music-toggle-btn').textContent = musicOn ? '🎵 Nhạc' : '🔇 Tắt';
+}
+
+function playSfx(kind) {
+  ensureAudio();
+  if (kind === 'click') playTone(600, 0.08, 'sine', 0.08);
+  else if (kind === 'bell') { playTone(880, 0.45, 'sine', 0.14); playTone(1320, 0.5, 'sine', 0.08, 0.05); }
+  else if (kind === 'step') { playTone(160, 0.12, 'triangle', 0.16); playTone(120, 0.12, 'triangle', 0.12, 0.18); }
+  else if (kind === 'knock') { playTone(260, 0.08, 'square', 0.09); playTone(260, 0.08, 'square', 0.09, 0.15); }
+  else if (kind === 'correct') { playTone(523, 0.15, 'triangle', 0.12); playTone(659, 0.15, 'triangle', 0.12, 0.12); playTone(784, 0.3, 'triangle', 0.14, 0.24); }
+  else if (kind === 'wrong') { playTone(220, 0.18, 'sawtooth', 0.06); playTone(185, 0.22, 'sawtooth', 0.06, 0.15); }
+  else if (kind === 'celebrate') {
+    [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.35, 'triangle', 0.12, i * 0.1));
+    burstFireworks(90);
+  }
+}
+
+// ================= VIETNAMESE TTS =================
+let selectedVoiceURI = '';
+let lastNarration = '';
+
+function loadVoices() {
+  if (!('speechSynthesis' in window)) return;
+  const voices = speechSynthesis.getVoices();
+  const viVoices = voices.filter(v => v.lang.toLowerCase().startsWith('vi'));
+  const sel = document.getElementById('voice-select');
+  sel.innerHTML = '';
+  if (viVoices.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = ''; opt.textContent = 'Trình duyệt chưa có giọng vi-VN (hiển thị phụ đề tiếng Việt)';
+    sel.appendChild(opt);
+  } else {
+    viVoices.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.voiceURI;
+      opt.textContent = `${v.name} (${v.lang})`;
+      sel.appendChild(opt);
+    });
+    if (!selectedVoiceURI) {
+      const pref = viVoices.find(v => /hoaimy|google|linh|an|nam/i.test(v.name)) || viVoices[0];
+      selectedVoiceURI = pref.voiceURI;
+    }
+    sel.value = selectedVoiceURI;
+  }
+}
+if ('speechSynthesis' in window) {
+  speechSynthesis.onvoiceschanged = loadVoices;
+  setTimeout(loadVoices, 300);
+}
+
+function speak(text, force = false) {
+  lastNarration = text;
+  document.getElementById('subtitle-text').textContent = text;
+  if (!force && !document.getElementById('tts-toggle').checked) return;
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const voices = speechSynthesis.getVoices();
+  const viVoice = voices.find(v => v.voiceURI === selectedVoiceURI) || voices.find(v => v.lang.toLowerCase().startsWith('vi'));
+  if (!viVoice) return;
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.voice = viVoice;
+  utt.lang = viVoice.lang;
+  utt.rate = 0.95;
+  utt.pitch = 1.05;
+  speechSynthesis.speak(utt);
+}
+
+function replayNarration() {
+  if (lastNarration) speak(lastNarration, true);
+}
+
+// ================= FX CANVAS (Particles & Fireworks) =================
+const canvas = document.getElementById('fx-canvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+
+function resizeCanvas() {
+  canvas.width = canvas.offsetWidth || 1280;
+  canvas.height = canvas.offsetHeight || 720;
+}
+window.addEventListener('resize', resizeCanvas);
+setTimeout(resizeCanvas, 100);
+
+function burstFireworks(count = 60, x = null, y = null) {
+  resizeCanvas();
+  const cx = x ?? canvas.width / 2;
+  const cy = y ?? canvas.height * 0.42;
+  const colors = ['#fde047', '#38bdf8', '#f472b6', '#4ade80', '#fb923c', '#c084fc'];
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 2 + Math.random() * 8;
+    particles.push({
+      x: cx, y: cy,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2,
+      r: 3 + Math.random() * 4,
+      color: colors[i % colors.length],
+      life: 1
+    });
+  }
+}
+
+function animFx() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.14; p.life -= 0.018;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(animFx);
+}
+animFx();
+
+// ================= STUDENT MANAGER =================
+let students = ['Minh An', 'Gia Huy', 'Bảo Ngọc', 'Khánh Linh', 'Tuấn Kiệt', 'Hà Vy'];
+let pickedStudents = [];
+
+function loadState() {
+  try {
+    const s = localStorage.getItem('gmba_students');
+    const p = localStorage.getItem('gmba_picked');
+    const nr = localStorage.getItem('gmba_norepeat');
+    if (s) students = JSON.parse(s);
+    if (p) pickedStudents = JSON.parse(p);
+    if (nr !== null) document.getElementById('no-repeat-toggle').checked = JSON.parse(nr);
+  } catch (e) {}
+  renderStudents();
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('gmba_students', JSON.stringify(students));
+    localStorage.setItem('gmba_picked', JSON.stringify(pickedStudents));
+    localStorage.setItem('gmba_norepeat', JSON.stringify(document.getElementById('no-repeat-toggle').checked));
+  } catch (e) {}
+  renderStudents();
+}
+
+function renderStudents() {
+  document.getElementById('home-student-count').textContent = students.length;
+  const list = document.getElementById('student-tag-list');
+  list.innerHTML = '';
+  students.forEach((name, idx) => {
+    const tag = document.createElement('div');
+    tag.className = 'student-tag' + (pickedStudents.includes(name) ? ' picked' : '');
+    tag.innerHTML = `<span>${name}</span><button onclick="removeStudent(${idx})">×</button>`;
+    list.appendChild(tag);
+  });
+}
+
+function addStudent() {
+  const inp = document.getElementById('new-student-input');
+  const val = inp.value.trim();
+  if (!val) return;
+  students.push(val);
+  inp.value = '';
+  saveState();
+}
+
+function bulkAddStudents() {
+  const ta = document.getElementById('bulk-student-input');
+  const lines = ta.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  if (!lines.length) return;
+  students.push(...lines);
+  ta.value = '';
+  saveState();
+}
+
+function removeStudent(idx) {
+  const name = students[idx];
+  students.splice(idx, 1);
+  pickedStudents = pickedStudents.filter(p => p !== name);
+  saveState();
+}
+
+function resetPicked() {
+  pickedStudents = [];
+  saveState();
+}
+
+function clearAllStudents() {
+  if (!confirm('Bạn có chắc muốn xóa toàn bộ danh sách học sinh?')) return;
+  students = []; pickedStudents = [];
+  saveState();
+}
+
+function exportStudents() {
+  const blob = new Blob([students.join('\n')], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'danh-sach-hoc-sinh.txt';
+  a.click();
+}
+
+function importStudents(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const lines = reader.result.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (lines.length) { students = lines; pickedStudents = []; saveState(); }
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+function pickRandomStudentAndReveal(titleText) {
+  if (students.length === 0) {
+    alert('Danh sách học sinh đang trống! Hãy thêm tên học sinh trước nhé.');
+    openModal('student-modal');
+    return;
+  }
+  const noRepeat = document.getElementById('no-repeat-toggle').checked;
+  let pool = noRepeat ? students.filter(s => !pickedStudents.includes(s)) : [...students];
+  if (pool.length === 0) {
+    if (confirm('Tất cả học sinh đã được chọn trong vòng này! Đặt lại vòng chọn mới nhé?')) {
+      pickedStudents = []; saveState();
+      pool = [...students];
+    } else return;
+  }
+  const chosen = pool[Math.floor(Math.random() * pool.length)];
+  if (noRepeat && !pickedStudents.includes(chosen)) { pickedStudents.push(chosen); saveState(); }
+
+  document.getElementById('reveal-label').textContent = titleText || '🎉 CHÚC MỪNG BẠN NHỎ MAY MẮN 🎉';
+  const nameEl = document.getElementById('reveal-name');
+  openModal('reveal-modal');
+  let ticks = 0;
+  const timer = setInterval(() => {
+    nameEl.textContent = students[Math.floor(Math.random() * students.length)];
+    playTone(400 + ticks * 25, 0.06, 'sine', 0.05);
+    ticks++;
+    if (ticks > 16) {
+      clearInterval(timer);
+      nameEl.textContent = chosen;
+      playSfx('celebrate');
+      speak(`Xin chúc mừng bạn ${chosen}! Cả lớp hãy vỗ tay chúc mừng bạn nào!`);
+    }
+  }, 85);
+}
+
+function pickAnotherStudent() {
+  pickRandomStudentAndReveal(document.getElementById('reveal-label').textContent);
+}
+function closeRevealAndHome() {
+  closeModal('reveal-modal');
+  goHome();
+}
+
+// ================= SPRITE HELPER =================
+function spriteStyle(img, cols, rows, col, row, w, h) {
+  const bx = cols > 1 ? (col / (cols - 1)) * 100 : 0;
+  const by = rows > 1 ? (row / (rows - 1)) * 100 : 0;
+  return `background-image:url('${img}'); background-size:${cols*100}% ${rows*100}%; background-position:${bx}% ${by}%; width:${w}; height:${h};`;
+}
+
+// ================= NAVIGATION =================
+function setMissionBadges(current) {
+  for (let i = 1; i <= 3; i++) {
+    const el = document.getElementById('m-badge-' + i);
+    el.className = 'pill mission';
+    if (i < current) { el.classList.add('done'); el.textContent = '✓ ' + i; }
+    else if (i === current) { el.classList.add('current'); el.textContent = '★ ' + i; }
+    else { el.textContent = i; }
+  }
+}
+
+function goHome() {
+  currentGameId = 0;
+  document.getElementById('game-screen').classList.remove('active');
+  document.getElementById('home-screen').classList.add('active');
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+
+function replayCurrentGame() {
+  closeModal('reveal-modal');
+  if (currentGameId) openGame(currentGameId);
+}
+
+function openGame(id) {
+  ensureAudio();
+  currentGameId = id;
+  document.getElementById('home-screen').classList.remove('active');
+  document.getElementById('game-screen').classList.add('active');
+  const gs = document.getElementById('game-screen');
+  const titles = {
+    1: '🔍 Vụ án dấu chân biết nói',
+    2: '🚂 Chuyến tàu ngược thời gian',
+    3: '🤖 Trung tâm điều khiển robot',
+    4: '📚 Thư viện sách trốn chạy',
+    5: '🦊 Mê cung biết đổi đường'
+  };
+  const bgs = { 1:'1.3.png', 2:'2.2.png', 3:'3.3.png', 4:'4.3.png', 5:'5.3.png' };
+  document.getElementById('game-title-pill').textContent = titles[id];
+  gs.style.backgroundImage = `url('${bgs[id]}')`;
+  setMissionBadges(1);
+
+  if (id === 1) startGame1();
+  else if (id === 2) startGame2();
+  else if (id === 3) startGame3();
+  else if (id === 4) startGame4();
+  else if (id === 5) startGame5();
+}
+
+// ================= GAME 1: VỤ ÁN DẤU CHÂN BIẾT NÓI =================
+function startGame1() {
+  const stage = document.getElementById('stage-area');
+  setMissionBadges(1);
+  speak('Có một nhân vật bí ẩn vừa đi qua phòng điều tra. Các bạn hãy lắng nghe từng dấu chân và tìm ra dấu chân phát ra tiếng chuông nhé!');
+  stage.innerHTML = `
+    <div style="display:flex; width:100%; height:100%; align-items:center; justify-content:space-between; gap:2%;">
+      <img src="1.1.png" style="height:88%; object-fit:contain; animation: floatY 3s ease-in-out infinite; filter: drop-shadow(0 12px 24px rgba(0,0,0,0.6));" />
+      <div class="glass-panel" style="flex:1; text-align:center;">
+        <h2 style="color:#fde047; margin-bottom:14px;">Nhiệm vụ 1: Nghe âm thanh, tìm dấu chân có TIẾNG CHUÔNG</h2>
+        <div style="display:flex; justify-content:center; gap:20px; margin-bottom:16px;">
+          <button class="choice-btn" onclick="g1Sound(0, this)">
+            <div class="sprite" style="${spriteStyle('1.5.png',4,2,0,0,'120px','120px')}"></div>
+            <span>Dấu xanh dương</span>
+          </button>
+          <button class="choice-btn" onclick="g1Sound(1, this)">
+            <div class="sprite" style="${spriteStyle('1.5.png',4,2,1,0,'120px','120px')}"></div>
+            <span>Dấu vàng</span>
+          </button>
+          <button class="choice-btn" onclick="g1Sound(2, this)">
+            <div class="sprite" style="${spriteStyle('1.5.png',4,2,2,0,'120px','120px')}"></div>
+            <span>Dấu hồng</span>
+          </button>
+        </div>
+        <button class="btn-green" onclick="g1Mission2()">Tiếp tục nhiệm vụ 2 →</button>
+      </div>
+      <div class="sprite" style="${spriteStyle('1.2.png',2,2,0,0,'160px','160px')}; animation: floatY 2.5s ease-in-out infinite;"></div>
+    </div>
+  `;
+}
+function g1Sound(idx, btn) {
+  if (idx === 1) {
+    playSfx('bell'); btn.classList.add('correct'); burstFireworks(35);
+    speak('Đúng rồi! Dấu chân màu vàng phát ra tiếng chuông ngân vang! Giỏi lắm!');
+    setTimeout(g1Mission2, 1600);
+  } else {
+    playSfx(idx === 0 ? 'step' : 'knock');
+    btn.classList.add('wrong');
+    setTimeout(() => btn.classList.remove('wrong'), 500);
+    speak('Chưa phải rồi, đây không phải tiếng chuông. Các bạn hãy thử lắng nghe dấu khác nhé!');
+  }
+}
+function g1Mission2() {
+  setMissionBadges(2);
+  speak('Nhiệm vụ 2! Các bạn hãy quan sát thật kỹ và tìm ra vật thể khác biệt nhất trong 4 món đồ này nhé!');
+  const stage = document.getElementById('stage-area');
+  stage.innerHTML = `
+    <div class="glass-panel" style="width:82%; text-align:center;">
+      <h2 style="color:#fde047; margin-bottom:16px;">Nhiệm vụ 2: Tìm điểm khác biệt</h2>
+      <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:16px;">
+        <button class="choice-btn" onclick="g1Diff(false,this)"><div class="sprite" style="${spriteStyle('1.5.png',4,2,0,0,'110px','110px')}"></div><span>Dấu chân 1</span></button>
+        <button class="choice-btn" onclick="g1Diff(false,this)"><div class="sprite" style="${spriteStyle('1.5.png',4,2,0,0,'110px','110px')}"></div><span>Dấu chân 2</span></button>
+        <button class="choice-btn" onclick="g1Diff(true,this)"><div class="sprite" style="${spriteStyle('1.5.png',4,2,2,1,'110px','110px')}"></div><span>Vật bí ẩn</span></button>
+        <button class="choice-btn" onclick="g1Diff(false,this)"><div class="sprite" style="${spriteStyle('1.5.png',4,2,0,0,'110px','110px')}"></div><span>Dấu chân 3</span></button>
+      </div>
+    </div>
+  `;
+}
+function g1Diff(ok, btn) {
+  if (ok) {
+    playSfx('correct'); btn.classList.add('correct'); burstFireworks(40);
+    speak('Chính xác! Đó chính là chiếc chìa khóa vàng bị giấu! Chúng ta sang nhiệm vụ cuối nhé!');
+    setTimeout(g1Mission3, 1600);
+  } else {
+    playSfx('wrong'); btn.classList.add('wrong');
+    setTimeout(() => btn.classList.remove('wrong'), 450);
+    speak('Ba dấu chân này giống hệt nhau rồi. Các bạn tìm món khác biệt nhé!');
+  }
+}
+function g1Mission3() {
+  setMissionBadges(3);
+  speak('Nhiệm vụ cuối cùng! Theo quy luật: Kính lúp, Chìa khóa, Kính lúp, Chìa khóa... tiếp theo là gì?');
+  const stage = document.getElementById('stage-area');
+  stage.innerHTML = `
+    <div class="glass-panel" style="width:86%; text-align:center;">
+      <h2 style="color:#fde047; margin-bottom:14px;">Nhiệm vụ 3: Truy tìm quy luật để mở tủ hồ sơ</h2>
+      <div style="display:flex; justify-content:center; align-items:center; gap:14px; margin-bottom:18px;">
+        <div class="sprite" style="${spriteStyle('1.5.png',4,2,3,0,'90px','90px')}"></div>
+        <div class="sprite" style="${spriteStyle('1.5.png',4,2,2,1,'90px','90px')}"></div>
+        <div class="sprite" style="${spriteStyle('1.5.png',4,2,3,0,'90px','90px')}"></div>
+        <div class="sprite" style="${spriteStyle('1.5.png',4,2,2,1,'90px','90px')}"></div>
+        <div style="width:86px;height:86px;border:3px dashed #fde047;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:40px;color:#fde047;font-weight:900;">?</div>
+      </div>
+      <div style="display:flex; justify-content:center; gap:20px;">
+        <button class="choice-btn" onclick="g1Final(true,this)"><div class="sprite" style="${spriteStyle('1.5.png',4,2,3,0,'95px','95px')}"></div><span>Kính lúp</span></button>
+        <button class="choice-btn" onclick="g1Final(false,this)"><div class="sprite" style="${spriteStyle('1.5.png',4,2,0,1,'95px','95px')}"></div><span>Rương gỗ</span></button>
+        <button class="choice-btn" onclick="g1Final(false,this)"><div class="sprite" style="${spriteStyle('1.5.png',4,2,3,1,'95px','95px')}"></div><span>Mảnh ghép</span></button>
+      </div>
+    </div>
+  `;
+}
+function g1Final(ok, btn) {
+  if (ok) {
+    playSfx('celebrate'); btn.classList.add('correct');
+    speak('Tủ hồ sơ đã mở ra! Hãy xem bạn nhỏ nào có tên trong hồ sơ bí mật nhé!');
+    setTimeout(() => pickRandomStudentAndReveal('🔍 HỒ SƠ BÍ MẬT GỌI TÊN 🔍'), 1400);
+  } else {
+    playSfx('wrong'); btn.classList.add('wrong');
+    setTimeout(() => btn.classList.remove('wrong'), 450);
+    speak('Ồ, thử nhìn lại quy luật: Kính lúp rồi đến Chìa khóa nhé!');
+  }
+}
+
+// ================= GAME 2: CHUYẾN TÀU CHẠY NGƯỢC THỜI GIAN =================
+let g2Step = 0;
+function startGame2() {
+  setMissionBadges(1); g2Step = 0;
+  speak('Chuyến tàu thời gian bị mất năng lượng! Trạm 1: Cả lớp hãy vỗ tay theo biểu tượng bàn tay để nạp năng lượng nhé!');
+  renderG2Station1();
+}
+function renderG2Station1() {
+  const stage = document.getElementById('stage-area');
+  const actions = [
+    { label: '👏 VỖ TAY THẬT TO', desc: 'Cả lớp cùng vỗ tay 3 cái!' },
+    { label: '🦶 GIẬM CHÂN NHỊP NHÀNG', desc: 'Cả lớp cùng giậm chân nào!' },
+    { label: '🙌 GIƠ HAI TAY LÊN CAO', desc: 'Vươn tay chạm ngôi sao sáng!' }
+  ];
+  const cur = actions[g2Step];
+  stage.innerHTML = `
+    <div style="display:flex; width:100%; height:100%; align-items:center; justify-content:space-between; gap:2%;">
+      <div class="sprite" style="${spriteStyle('2.1.png',4,1,g2Step,0,'190px','290px')}; animation: floatY 3s infinite;"></div>
+      <div class="glass-panel" style="flex:1; text-align:center;">
+        <h2 style="color:#fde047; margin-bottom:10px;">Trạm 1: Tín hiệu hành động (${g2Step+1}/3)</h2>
+        <div style="display:flex; justify-content:center; gap:14px; margin:14px 0;">
+          <div class="sprite" style="${spriteStyle('2.3.png',4,2,0,0,'100px','90px')}"></div>
+          <div class="sprite" style="${spriteStyle('2.3.png',4,2,1,0,'95px','90px')}; opacity:${g2Step>=0?1:0.3}"></div>
+          <div class="sprite" style="${spriteStyle('2.3.png',4,2,2,0,'95px','90px')}; opacity:${g2Step>=1?1:0.3}"></div>
+          <div class="sprite" style="${spriteStyle('2.3.png',4,2,3,0,'95px','90px')}; opacity:${g2Step>=2?1:0.3}"></div>
+        </div>
+        <div style="font-size:clamp(22px,2.5vw,38px); font-weight:900; color:#38bdf8; margin:10px 0;">${cur.label}</div>
+        <div style="margin-bottom:16px; color:#cbd5e1; font-size:18px;">${cur.desc}</div>
+        <button class="btn-green" onclick="g2NextAct()">✅ Cả lớp đã hoàn thành!</button>
+      </div>
+      <div class="sprite" style="${spriteStyle('2.1.1.png',4,1,0,0,'170px','220px')}; animation: floatY 2.2s infinite;"></div>
+    </div>
+  `;
+}
+function g2NextAct() {
+  playSfx('correct'); burstFireworks(25);
+  g2Step++;
+  if (g2Step < 3) {
+    renderG2Station1();
+    speak(g2Step === 1 ? 'Tuyệt vời! Bây giờ cả lớp hãy giậm chân nhịp nhàng nhé!' : 'Xuất sắc! Giờ chúng ta cùng giơ hai tay lên cao nào!');
+  } else {
+    g2Station2();
+  }
+}
+function g2Station2() {
+  setMissionBadges(2);
+  speak('Trạm 2: Ghi nhớ chuỗi tín hiệu! Theo thứ tự: Đầu tàu đỏ, Toa xanh dương, Toa vàng. Các bạn chọn lại đúng thứ tự nhé!');
+  const stage = document.getElementById('stage-area');
+  window.g2Seq = [];
+  stage.innerHTML = `
+    <div class="glass-panel" style="width:85%; text-align:center;">
+      <h2 style="color:#fde047; margin-bottom:10px;">Trạm 2: Nối đúng thứ tự đoàn tàu</h2>
+      <div style="color:#38bdf8; font-weight:700; margin-bottom:14px; font-size:18px;">Thứ tự gợi ý: 1. Đầu tàu đỏ → 2. Toa xanh dương → 3. Toa vàng</div>
+      <div style="display:flex; justify-content:center; gap:20px;">
+        <button class="choice-btn" onclick="g2PickSeq(1,this)"><div class="sprite" style="${spriteStyle('2.3.png',4,2,1,0,'110px','95px')}"></div><span>Toa xanh dương</span></button>
+        <button class="choice-btn" onclick="g2PickSeq(0,this)"><div class="sprite" style="${spriteStyle('2.3.png',4,2,0,0,'110px','95px')}"></div><span>Đầu tàu đỏ</span></button>
+        <button class="choice-btn" onclick="g2PickSeq(2,this)"><div class="sprite" style="${spriteStyle('2.3.png',4,2,3,0,'110px','95px')}"></div><span>Toa vàng</span></button>
+      </div>
+      <div id="g2-seq-status" style="margin-top:14px; font-size:18px; color:#fde047; font-weight:800;">Đã nối: 0 / 3 toa</div>
+    </div>
+  `;
+}
+function g2PickSeq(val, btn) {
+  const expected = window.g2Seq.length;
+  if (val === expected) {
+    playSfx('correct'); btn.classList.add('correct'); btn.disabled = true;
+    window.g2Seq.push(val);
+    document.getElementById('g2-seq-status').textContent = `Đã nối: ${window.g2Seq.length} / 3 toa`;
+    if (window.g2Seq.length === 3) {
+      speak('Giỏi quá! Đường ray đã được nối xong! Tiến vào trạm cuối nào!');
+      setTimeout(g2Station3, 1400);
+    }
+  } else {
+    playSfx('wrong'); btn.classList.add('wrong');
+    setTimeout(() => btn.classList.remove('wrong'), 400);
+    speak('Chưa đúng thứ tự rồi! Nhắc lại nhé: Đầu tàu đỏ, Toa xanh dương, Toa vàng.');
+  }
+}
+function g2Station3() {
+  setMissionBadges(3);
+  speak('Trạm 3: Tín hiệu đảo chiều! Khi thấy BÀN TAY thì cả lớp GIẬM CHÂN! Sẵn sàng khởi hành về ga cuối nào!');
+  const stage = document.getElementById('stage-area');
+  stage.innerHTML = `
+    <div class="glass-panel" style="width:76%; text-align:center;">
+      <h2 style="color:#fde047; margin-bottom:12px;">Trạm 3: Tín hiệu đảo chiều</h2>
+      <div class="sprite" style="${spriteStyle('2.4.png',2,2,1,0,'160px','160px')}; animation: pulseGlow 1.5s infinite; border-radius:50%; margin-bottom:10px;"></div>
+      <div style="font-size:24px; font-weight:900; color:#f472b6; margin-bottom:14px;">✋ THẤY BÀN TAY → 🦶 GIẬM CHÂN 3 CÁI!</div>
+      <button class="btn-main" onclick="g2Finish()">🚂 Tàu về ga cuối & Công bố tên!</button>
+    </div>
+  `;
+}
+function g2Finish() {
+  playSfx('celebrate');
+  speak('Đoàn tàu thời gian đã về đích! Xin mời hành khách may mắn nhất bước lên nào!');
+  pickRandomStudentAndReveal('🚂 HÀNH KHÁCH MAY MẮN 🚂');
+}
+
+// ================= GAME 3: TRUNG TÂM ĐIỀU KHIỂN QUÁI VẬT =================
+let g3Parts = { eyes: false, hands: false, legs: false };
+function startGame3() {
+  g3Parts = { eyes: false, hands: false, legs: false };
+  setMissionBadges(1);
+  speak('Chào đội kỹ sư nhí! Bạn robot khổng lồ đang ngủ. Chúng ta hãy lần lượt đánh thức mắt, tay và chân để nạp đầy năng lượng cho bạn ấy nhé!');
+  renderG3();
+}
+function renderG3() {
+  const doneCount = Object.values(g3Parts).filter(Boolean).length;
+  const pct = Math.round((doneCount / 3) * 100);
+  setMissionBadges(Math.min(3, doneCount + 1));
+  const stage = document.getElementById('stage-area');
+  stage.innerHTML = `
+    <div style="display:grid; grid-template-columns:1.2fr 1fr; gap:2%; width:100%; height:100%; align-items:center;">
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; position:relative;">
+        <div class="sprite" style="${spriteStyle('3.1.png',5,1,doneCount===3?4:doneCount,0,'300px','320px')}; animation:${doneCount===3?'bounce 0.9s infinite':'floatY 3s infinite'}; filter: drop-shadow(0 0 25px rgba(0,212,255,${0.2 + pct*0.006}));"></div>
+        <div style="width:72%; margin-top:10px;">
+          <div style="display:flex; justify-content:space-between; font-weight:800; margin-bottom:4px;"><span>NĂNG LƯỢNG ROBOT</span><span>${pct}%</span></div>
+          <div class="energy-bar-wrap"><div class="energy-bar-fill" style="width:${pct}%"></div></div>
+        </div>
+      </div>
+      <div class="glass-panel" style="display:flex; flex-direction:column; gap:12px;">
+        <h2 style="color:#fde047; text-align:center;">Bảng điều khiển khởi động</h2>
+        <button class="choice-btn ${g3Parts.eyes?'correct':''}" style="flex-direction:row; justify-content:flex-start; gap:14px;" onclick="g3Activate('eyes')">
+          <div class="sprite" style="${spriteStyle('3.5.png',4,2,0,0,'70px','70px')}"></div>
+          <div style="text-align:left;"><div>1. Đánh thức đôi mắt</div><small style="color:#93c5fd;">Cả lớp chớp mắt theo nhịp!</small></div>
+        </button>
+        <button class="choice-btn ${g3Parts.hands?'correct':''}" style="flex-direction:row; justify-content:flex-start; gap:14px;" onclick="g3Activate('hands')">
+          <div class="sprite" style="${spriteStyle('3.5.png',4,2,1,0,'70px','70px')}"></div>
+          <div style="text-align:left;"><div>2. Kích hoạt cánh tay</div><small style="color:#93c5fd;">Cả lớp giơ hai tay lên cao!</small></div>
+        </button>
+        <button class="choice-btn ${g3Parts.legs?'correct':''}" style="flex-direction:row; justify-content:flex-start; gap:14px;" onclick="g3Activate('legs')">
+          <div class="sprite" style="${spriteStyle('3.5.png',4,2,3,0,'70px','70px')}"></div>
+          <div style="text-align:left;"><div>3. Khởi động đôi chân</div><small style="color:#93c5fd;">Cả lớp giậm chân 3 lần!</small></div>
+        </button>
+        ${doneCount === 3 ? `<button class="btn-main" onclick="pickRandomStudentAndReveal('🤖 KỸ SƯ NHÍ XUẤT SẮC 🤖')">⚡ Mở lõi năng lượng & Gọi tên!</button>` : ''}
+      </div>
+    </div>
+  `;
+}
+function g3Activate(part) {
+  if (g3Parts[part]) return;
+  g3Parts[part] = true;
+  playSfx('correct'); burstFireworks(30);
+  const msgs = {
+    eyes: 'Tuyệt vời! Đôi mắt robot đã sáng lên rồi!',
+    hands: 'Xuất sắc! Hai cánh tay máy đã hoạt động!',
+    legs: 'Hoan hô! Đôi chân đã sẵn sàng! Lõi năng lượng đã đầy 100 phần trăm!'
+  };
+  speak(msgs[part]);
+  renderG3();
+}
+
+// ================= GAME 4: THƯ VIỆN NHỮNG CUỐN SÁCH TRỐN CHẠY =================
+function startGame4() {
+  setMissionBadges(1);
+  speak('Ôi không! Những cuốn sách phép thuật đã trốn chạy khỏi kệ! Nhiệm vụ 1: Hãy tìm cuốn sách có biểu tượng MẶT TRỜI nhé!');
+  const stage = document.getElementById('stage-area');
+  stage.innerHTML = `
+    <div style="display:flex; width:100%; height:100%; align-items:center; gap:2%;">
+      <div class="sprite" style="${spriteStyle('4.1.png',5,1,0,0,'180px','250px')}; animation: floatY 3s infinite;"></div>
+      <div class="glass-panel" style="flex:1; text-align:center;">
+        <h2 style="color:#fde047; margin-bottom:14px;">Nhiệm vụ 1: Tìm cuốn sách có biểu tượng MẶT TRỜI ☀️</h2>
+        <div style="display:grid; grid-template-columns:repeat(5,1fr); gap:10px;">
+          ${['Sách đỏ','Sách xanh dương','Sách xanh lá','Sách tím','Sách vàng'].map((label,i)=>`
+            <button class="choice-btn" onclick="g4PickBook(${i},this)">
+              <div class="sprite" style="${spriteStyle('4.2.png',5,1,i,0,'95px','130px')}"></div>
+              <span style="font-size:13px;">${label}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+function g4PickBook(i, btn) {
+  if (i === 1) {
+    playSfx('correct'); btn.classList.add('correct'); burstFireworks(35);
+    speak('Đúng rồi! Cuốn sách xanh dương mang biểu tượng mặt trời! Giờ mình tìm cánh cửa bí mật nhé!');
+    setTimeout(g4Mission2, 1500);
+  } else {
+    playSfx('wrong'); btn.classList.add('wrong');
+    setTimeout(() => btn.classList.remove('wrong'), 400);
+    speak('Chưa đúng rồi, bạn hãy nhìn kỹ biểu tượng mặt trời màu vàng trên bìa sách nhé!');
+  }
+}
+function g4Mission2() {
+  setMissionBadges(2);
+  speak('Nhiệm vụ 2: Cuốn sách phép thuật đang trốn sau một trong ba cánh cửa gỗ. Cả lớp chọn thử xem nào!');
+  const stage = document.getElementById('stage-area');
+  stage.innerHTML = `
+    <div class="glass-panel" style="width:82%; text-align:center;">
+      <h2 style="color:#fde047; margin-bottom:16px;">Nhiệm vụ 2: Mở cánh cửa chứa cuốn sách bí mật</h2>
+      <div style="display:flex; justify-content:center; gap:24px;">
+        <button class="choice-btn" onclick="g4Door(false,this)"><div class="sprite" style="${spriteStyle('4.5.png',2,2,1,1,'150px','150px')}"></div><span>Cửa số 1</span></button>
+        <button class="choice-btn" onclick="g4Door(true,this)"><div class="sprite" style="${spriteStyle('4.5.png',2,2,1,1,'150px','150px')}"></div><span>Cửa số 2</span></button>
+        <button class="choice-btn" onclick="g4Door(false,this)"><div class="sprite" style="${spriteStyle('4.5.png',2,2,1,1,'150px','150px')}"></div><span>Cửa số 3</span></button>
+      </div>
+    </div>
+  `;
+}
+function g4Door(ok, btn) {
+  if (ok) {
+    playSfx('correct'); btn.classList.add('correct'); burstFireworks(35);
+    speak('Chính xác! Cánh cửa số 2 đã mở ra rồi! Còn một câu đố cuối cùng thôi!');
+    setTimeout(g4Mission3, 1400);
+  } else {
+    playSfx('wrong'); btn.classList.add('wrong');
+    setTimeout(() => btn.classList.remove('wrong'), 400);
+    speak('Cánh cửa này trống trơn rồi, thử cánh cửa khác nhé!');
+  }
+}
+function g4Mission3() {
+  setMissionBadges(3);
+  speak('Nhiệm vụ 3: Hoàn thiện quy luật: Mặt trời, Ngôi sao, Mặt trời, Ngôi sao... tiếp theo là biểu tượng nào?');
+  const stage = document.getElementById('stage-area');
+  stage.innerHTML = `
+    <div class="glass-panel" style="width:82%; text-align:center;">
+      <h2 style="color:#fde047; margin-bottom:14px;">Nhiệm vụ 3: Hoàn thiện quy luật mở sách khóa vàng</h2>
+      <div style="font-size:48px; margin-bottom:18px; letter-spacing:12px;">☀️ ⭐ ☀️ ⭐ ❓</div>
+      <div style="display:flex; justify-content:center; gap:20px;">
+        <button class="choice-btn" onclick="g4Final(true,this)" style="padding:16px 32px; font-size:28px;">☀️ Mặt trời</button>
+        <button class="choice-btn" onclick="g4Final(false,this)" style="padding:16px 32px; font-size:28px;">🌙 Mặt trăng</button>
+        <button class="choice-btn" onclick="g4Final(false,this)" style="padding:16px 32px; font-size:28px;">❤️ Trái tim</button>
+      </div>
+    </div>
+  `;
+}
+function g4Final(ok, btn) {
+  if (ok) {
+    playSfx('celebrate'); btn.classList.add('correct');
+    speak('Cuốn sách phép thuật đã mở trang cuối! Cùng xem tên bạn nhỏ may mắn nhé!');
+    setTimeout(() => pickRandomStudentAndReveal('📚 BẠN NHỎ CỦA THƯ VIỆN PHÉP THUẬT 📚'), 1300);
+  } else {
+    playSfx('wrong'); btn.classList.add('wrong');
+    setTimeout(() => btn.classList.remove('wrong'), 400);
+    speak('Nhìn kỹ lại nào: Mặt trời rồi đến Ngôi sao, vậy tiếp theo phải là Mặt trời nhé!');
+  }
+}
+
+// ================= GAME 5: MÊ CUNG BIẾT ĐỔI ĐƯỜNG =================
+function startGame5() {
+  setMissionBadges(1);
+  speak('Chú cáo nhỏ bị lạc trong mê cung kính! Nhiệm vụ 1: Nhìn biển chỉ dẫn và chọn hướng ĐI LÊN để tránh tường kính nhé!');
+  const stage = document.getElementById('stage-area');
+  stage.innerHTML = `
+    <div style="display:flex; width:100%; height:100%; align-items:center; justify-content:space-between; gap:2%;">
+      <div class="sprite" style="${spriteStyle('5.1.png',5,1,0,0,'180px','230px')}; animation: floatY 2.8s infinite;"></div>
+      <div class="glass-panel" style="flex:1; text-align:center;">
+        <h2 style="color:#fde047; margin-bottom:14px;">Nhiệm vụ 1: Chọn hướng ĐI LÊN để vượt ngã rẽ đầu tiên</h2>
+        <div style="display:flex; justify-content:center; gap:20px;">
+          <button class="choice-btn" onclick="g5Dir(false,this)"><div class="sprite" style="${spriteStyle('5.4.png',4,2,3,0,'110px','110px')}"></div><span>Rẽ trái</span></button>
+          <button class="choice-btn" onclick="g5Dir(true,this)"><div class="sprite" style="${spriteStyle('5.4.png',4,2,1,1,'110px','110px')}"></div><span>Đi lên</span></button>
+          <button class="choice-btn" onclick="g5Dir(false,this)"><div class="sprite" style="${spriteStyle('5.4.png',4,2,0,1,'110px','110px')}"></div><span>Rẽ phải</span></button>
+        </div>
+      </div>
+      <div class="sprite" style="${spriteStyle('5.2.png',4,1,0,0,'160px','210px')}; animation: floatY 2.2s infinite;"></div>
+    </div>
+  `;
+}
+function g5Dir(ok, btn) {
+  if (ok) {
+    playSfx('correct'); btn.classList.add('correct'); burstFireworks(35);
+    speak('Chuẩn xác! Cáo nhỏ đã đi đúng lối thông thoáng! Tiến đến cánh cổng tiếp theo nào!');
+    setTimeout(g5Mission2, 1400);
+  } else {
+    playSfx('wrong'); btn.classList.add('wrong');
+    setTimeout(() => btn.classList.remove('wrong'), 400);
+    speak('Hướng này bị tường kính chắn rồi! Cả lớp chọn hướng ĐI LÊN nhé!');
+  }
+}
+function g5Mission2() {
+  setMissionBadges(2);
+  speak('Nhiệm vụ 2: Robot dẫn đường báo hiệu hãy chạm vào cụm PHA LÊ MÀU TÍM để mở lối đi mới!');
+  const stage = document.getElementById('stage-area');
+  stage.innerHTML = `
+    <div class="glass-panel" style="width:76%; text-align:center;">
+      <h2 style="color:#fde047; margin-bottom:14px;">Nhiệm vụ 2: Chọn đúng cụm PHA LÊ TÍM để xoay tường kính</h2>
+      <div style="display:flex; justify-content:center; gap:30px;">
+        <button class="choice-btn" onclick="g5Crystal(false,this)"><div class="sprite" style="${spriteStyle('5.4.png',4,2,2,1,'130px','130px')}"></div><span>Pha lê xanh</span></button>
+        <button class="choice-btn" onclick="g5Crystal(true,this)"><div class="sprite" style="${spriteStyle('5.4.png',4,2,3,1,'130px','130px')}"></div><span>Pha lê tím</span></button>
+      </div>
+    </div>
+  `;
+}
+function g5Crystal(ok, btn) {
+  if (ok) {
+    playSfx('correct'); btn.classList.add('correct'); burstFireworks(35);
+    speak('Tuyệt vời! Tường kính đã xoay sang bên và mở lối đi tới cổng đích!');
+    setTimeout(g5Mission3, 1400);
+  } else {
+    playSfx('wrong'); btn.classList.add('wrong');
+    setTimeout(() => btn.classList.remove('wrong'), 400);
+    speak('Đây là pha lê xanh rồi, mình cần pha lê tím cơ!');
+  }
+}
+function g5Mission3() {
+  setMissionBadges(3);
+  speak('Nhiệm vụ cuối: Cổng vàng ngôi sao đã hiện ra trước mắt! Hãy bấm vào cổng để chúc mừng người dẫn đường may mắn nhé!');
+  const stage = document.getElementById('stage-area');
+  stage.innerHTML = `
+    <div class="glass-panel" style="width:76%; text-align:center;">
+      <h2 style="color:#fde047; margin-bottom:12px;">Nhiệm vụ 3: Mở Cổng Vàng Ngôi Sao về đích!</h2>
+      <div style="display:flex; justify-content:center; align-items:center; gap:24px;">
+        <div class="sprite" style="${spriteStyle('5.1.png',5,1,4,0,'150px','190px')}; animation: bounce 1s infinite;"></div>
+        <button class="choice-btn" onclick="g5Finish()" style="border-color:#fde047; padding:18px 26px;">
+          <div class="sprite" style="${spriteStyle('5.4.png',4,2,2,0,'150px','150px')}"></div>
+          <span style="color:#fde047;">🚪 MỞ CỔNG ĐÍCH</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+function g5Finish() {
+  playSfx('celebrate');
+  speak('Cáo nhỏ đã ra khỏi mê cung! Xin chúc mừng người dẫn đường may mắn nhất hôm nay!');
+  pickRandomStudentAndReveal('🦊 NGƯỜI DẪN ĐƯỜNG MAY MẮN 🦊');
+}
+
+loadState();
+</script>
+</body>
+</html>
